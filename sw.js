@@ -1,12 +1,13 @@
 // Science Lab service worker. Relative URLs only, so it works under a sub-path (GitHub Pages).
 // Bump CACHE when any file changes. If a mode worker adds files (assembly-*.js, bridge-*.js, water-*.js),
-// add them to FILES below (same for orbital/launch-*.js, orbits-*.js, transfer-*.js and molecules/molecules-*.js, crystals-*.js, compare-*.js).
-const CACHE = 'science-lab-v12';
+// add them to FILES below (same for orbital/launch-*.js, orbits-*.js, transfer-*.js, molecules/molecules-*.js, crystals-*.js, compare-*.js and earth/mode-*.js).
+const CACHE = 'science-lab-v13';
 const FILES = [
   './',
   './envelope/',
   './orbital/',
   './molecules/',
+  './earth/',
   './assets/materials/batt.jpg',
   './assets/materials/brick.jpg',
   './assets/materials/cmu.jpg',
@@ -22,6 +23,16 @@ const FILES = [
   './assets/space/mars_1440.jpg',
   './assets/space/milkyway_2048.jpg',
   './assets/space/moon_1024.jpg',
+  './earth/chart.js',
+  './earth/coast-data.js',
+  './earth/coast-geo.js',
+  './earth/index.html',
+  './earth/main.js',
+  './earth/map3d.js',
+  './earth/mode-coast.js',
+  './earth/src-chip.js',
+  './earth/store.js',
+  './earth/time.js',
   './envelope/assembly-3d.js',
   './envelope/assembly-graph.js',
   './envelope/bridge-flow.js',
