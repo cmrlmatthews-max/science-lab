@@ -1,7 +1,7 @@
 // earth/time.js  pure math for the Louisiana Coast mode. No DOM, no Three.js. Runs in Node.
 // Land area series interpolation, projection path, delta lobe states, and small helpers.
 
-import { LAND_SERIES, PROJECTION, KM2_PER_MI2, MI2_PER_KM2, EVENTS, LOBES } from './coast-data.js';
+import { LAND_SERIES, LAND_FACTS, PROJECTION, KM2_PER_MI2, MI2_PER_KM2, EVENTS, LOBES } from './coast-data.js';
 
 const PTS = LAND_SERIES.points;
 export const FIRST_YEAR = PTS[0].year;
@@ -48,6 +48,12 @@ export const LOSS_AT_LAST = PTS[0].modeled - PTS[PTS.length - 1].modeled;
  */
 export function lossAt(year) {
   if (!Number.isFinite(year) || year < FIRST_YEAR) return null;
+  // The slider moves in whole years, and the last USGS date is 2016.1. In that last year,
+  // show the USGS end value, with the square miles that USGS prints (2,006), not a conversion.
+  if (year >= Math.floor(LAST_YEAR) && year <= LAST_YEAR + 1e-9) {
+    const mi2 = LAND_FACTS.find((f) => f.id === 'net_mi2');
+    return { lossKm2: LOSS_AT_LAST, lossMi2: mi2 ? Math.abs(mi2.value) : km2ToMi2(LOSS_AT_LAST), kind: 'measured' };
+  }
   if (year <= LAST_YEAR) {
     const l = lostSince1932(year);
     return { lossKm2: l, lossMi2: km2ToMi2(l), kind: 'measured' };

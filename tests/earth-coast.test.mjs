@@ -319,3 +319,11 @@ test('service worker caches every earth file and the hub links to earth', () => 
   const hub = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(hub, /href="earth\/"/);
 });
+
+test('the slider year 2016 shows the USGS end value of 2,006 square miles', async () => {
+  const { lossAt } = await import('../earth/time.js');
+  const r = lossAt(2016);
+  assert.equal(r.kind, 'measured');
+  assert.equal(Math.round(r.lossMi2), 2006);
+  assert.equal(Math.round(r.lossKm2), 5197);
+});
