@@ -1,7 +1,7 @@
 # Science Lab
 
 Science Lab is a set of 3D simulators for building science and general science.
-Stage 1 is **Envelope Lab**: a wall simulator with three modes. Stage 2 is **Orbital Mechanics** and Stage 3 is **Molecules and Crystals** (see below).
+Stage 1 is **Envelope Lab**: a wall simulator with three modes. Stage 2 is **Orbital Mechanics**, Stage 3 is **Molecules and Crystals**, and Stage 4 is **Earth Systems** (see below).
 
 | Mode | What you do |
 |---|---|
@@ -60,6 +60,37 @@ molecules/
   mode-*.js             the three modes
 ```
 
+## Stage 4: Earth Systems
+
+Earth Systems shows how the planet changes over time. The first mode is **Louisiana Coast**. Open it from the hub at `earth/`. More Earth modes can slot in later (add a file `earth/mode-*.js` and list it in `earth/main.js`).
+
+| Mode | What you do |
+|---|---|
+| Louisiana Coast | Move a time slider. Deep time (about 7,500 years ago to now) shows the six Mississippi delta lobes, in two published chronologies. Recent (1932 to 2070) shows land lost since 1932, event markers, and the CPRA projection, dashed. |
+
+Every value carries a trust label and a source you can tap:
+
+- **Reference**: a number read in a published source (USGS, CPRA, USACE, NASA, peer-reviewed papers).
+- **Approximate**: from a news report, from a figure label that could not be fully checked, or calculated or drawn between sourced points.
+- **Schematic**: a drawing that shows the idea. The delta lobes, the rivers, the marker places, and the projection line are schematic.
+
+The present-day coast is real data (Natural Earth 1:10m, generalized). Real historical shorelines from USGS were not reachable, so loss is drawn as a square with the same area as the land lost, on the map scale. The square's place and shape mean nothing. Full citations, the numbers table, and a list of what could not be verified are in `earth/SOURCES.md`.
+
+Units: land area in square miles (USGS publishes km², both are shown), rates in km² per year, ages in years ago, flows in cubic feet per second. The app is a study tool.
+
+```
+earth/
+  index.html, main.js   shell, store, mode switching
+  mode-coast.js         Louisiana Coast mode (panels, slider, cards)
+  map3d.js              3D map (Three.js): coast, lobes, rivers, markers, area square
+  chart.js              land loss chart and lobe timeline (SVG)
+  coast-data.js         all numbers, with source and trust label on each (tested)
+  coast-geo.js          present-day coast outline (generated from Natural Earth)
+  time.js               interpolation, projection, lobe states, map math (tested)
+  src-chip.js           trust chips and source popovers
+  SOURCES.md            citations, numbers table, what is not verified
+```
+
 ## Run the app on your Mac
 
 The app must come from a web server. It does not open correctly from a double-click.
@@ -100,8 +131,10 @@ envelope/
   water.js            water rules
   mode-*.js           the three modes
   assembly-*.js, bridge-scene.js   3D models and graph
+earth/                Earth Systems (see Stage 4 above)
 tests/                number checks
 CONTRACT.md           build interfaces (for later stages)
+CONTRACT-EARTH.md     Earth Systems rules and interfaces
 ```
 
 ## Sources
@@ -109,6 +142,7 @@ CONTRACT.md           build interfaces (for later stages)
 - Ching, *Building Construction Illustrated*, 6th edition (BCI), sections 7.22, 7.23, 7.40, 7.44, 7.45, 7.46.
 - Archtoolbox R-value table (secondary source for ASHRAE values).
 - ASHRAE 90.1 Appendix A steel stud values, from a Masonry Advisory Council summary.
+- Earth Systems, Louisiana Coast: USGS land area change 1932 to 2016 (Couvillion and others 2017, SIM 3381); CPRA 2023 Coastal Master Plan; Roberts 1997, Hijma and others 2017, Tornqvist and others 1996 (delta lobe ages); Blum and Roberts 2009 and 2012; National Research Council 2006; USGS OFR 2006-1274 (Barras); USACE, NASA, NOAA, and CPRA pages for the events. Natural Earth 1:10m land for the coast outline. The full list with web addresses and the date each was read is in `earth/SOURCES.md`.
 
 ## Known limits
 
@@ -119,3 +153,4 @@ CONTRACT.md           build interfaces (for later stages)
 - Perm values that are not in BCI 7.45 are approximate.
 - The steel stud in Thermal Bridge mode gives a whole-wall R of 10.6. The ASHRAE table value gives approximately 9.2. The model has no stud lips.
 - Water mode is a rule-based animation, not a fluid simulation.
+- Louisiana Coast: the delta lobes, rivers, marker places, and the projection line are schematic. USGS has no land measurement after the 2016 image composite in the pages read. The CPRA no-action figure is only the higher-scenario value ("up to 3,000 square miles"). The calendar year of the plan's Year 50 was not found, so the chart ends at 2070 and says so. The map is flat (no elevation data).
