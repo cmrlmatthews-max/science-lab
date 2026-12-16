@@ -18,6 +18,10 @@ const valued = [
   D.PROJECTION,
   D.CAUSES_NOTE,
   D.LAND_SERIES,
+  ...D.LOSS_PERIODS,
+  ...D.BASINS,
+  ...D.CITIES,
+  D.RELIEF, D.LOSS_LAYER, D.RIVER_META, D.FLOW_PATHS, D.NAMES, D.BASIN_NOTE,
 ];
 
 test('every value has a known source and a trust label', () => {
@@ -62,7 +66,7 @@ test('all source keys used somewhere exist, and every source is used', () => {
   D.LOBES.forEach((l) => { add(l.roberts && l.roberts.source); add(l.hijma && l.hijma.source); });
   D.EVENTS.forEach((e) => { e.sources.forEach(add); add(e.effectSource); });
   D.CHRONOLOGIES.forEach((c) => add(c.source));
-  add(D.RIVERS.source); add(D.PROJECTION.withPlan.source);
+  add(D.PROJECTION.withPlan.source);
   add('natural_earth'); add('frazier_1967'); add('chamberlain_2018'); add('blum_roberts_2012'); add('usgs_news_2017');
   for (const k of used) assert.ok(D.SOURCES[k], `missing source ${k}`);
   for (const k of Object.keys(D.SOURCES)) assert.ok(used.has(k), `unused source ${k}`);
@@ -241,8 +245,13 @@ test('lobe and river shapes lie in the map box', () => {
     assert.ok(l.shape.every(inBox), `${l.id} shape`);
     assert.ok(inBox(l.label), `${l.id} label`);
   }
-  for (const k of ['mississippi', 'atchafalaya', 'waxLakeOutlet']) assert.ok(D.RIVERS[k].every(inBox), k);
-  assert.equal(D.RIVERS.trust, 'schematic');
+  for (const [id, f] of Object.entries(D.FLOW_PATHS.byLobe)) {
+    assert.ok(D.LOBES.some((l) => l.id === id), `flow path for a lobe: ${id}`);
+    assert.ok(inBox(f.via) && inBox(f.to), `${id} flow path in the box`);
+    assert.ok(['mississippi', 'atchafalaya'].includes(f.river), id);
+  }
+  assert.equal(D.FLOW_PATHS.trust, 'schematic');
+  assert.equal(D.NAMES.trust, 'schematic');
 });
 
 test('present coast geometry: real data, clipped to the box, valid rings', () => {
@@ -312,7 +321,9 @@ test('SOURCES.md cites every source and lists what is not verified', () => {
 
 test('service worker caches every earth file and the hub links to earth', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  for (const f of ['chart.js', 'coast-data.js', 'coast-geo.js', 'index.html', 'main.js', 'map3d.js', 'mode-coast.js', 'src-chip.js', 'store.js', 'time.js']) {
+  for (const f of ['chart.js', 'coast-data.js', 'coast-geo.js', 'index.html', 'main.js', 'map3d.js', 'mode-coast.js', 'src-chip.js', 'store.js', 'time.js',
+    'atlas.js', 'atlas-theme.js', 'atlas-paint.js', 'atlas.css', 'swipe.js', 'story.js', 'particles.js', 'coast-dem.js', 'coast-rivers.js', 'loss-q.png', 'loss-s.png',
+    'fonts/im-fell-english-latin-400-normal.woff2', 'fonts/im-fell-english-latin-400-italic.woff2', 'fonts/im-fell-english-sc-latin-400-normal.woff2']) {
     assert.ok(sw.includes(`'./earth/${f}'`), `sw.js is missing earth/${f}`);
   }
   assert.ok(sw.includes("'./earth/'"));

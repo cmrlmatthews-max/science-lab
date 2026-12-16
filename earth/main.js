@@ -16,7 +16,9 @@ export const store = createStore({
     yearsAgo: 7500,           // Deep time slider
     chron: 'roberts',         // 'roberts' | 'hijma'
     selected: null,           // { type: 'event' | 'lobe', id }
-    layers: { river: true, riverDeep: false, labels: true },
+    layers: { river: true, riverDeep: false, labels: true, contours: true, graticule: !(typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches), relief: true, loss: true } /* grid off by default on phones: its degree labels crowd the small map */,
+    swipe: { on: false, frac: 0.5 },  // before and after: 1932 on the left, the present coast on the right
+    story: 0,                         // 0 is off, 1 to 8 is a story step
   },
 });
 
@@ -42,7 +44,7 @@ const modeTabs = tabs({
   value: store.get().mode,
   className: 'tabs-modes',
   label: 'Mode',
-  onChange: (id) => { if (location.hash !== `#${id}`) location.hash = id; else switchMode(id); },
+  onChange: (id) => { if (location.hash.split('/')[0] !== `#${id}`) location.hash = id; else switchMode(id); },
 });
 document.querySelector('.app-header').appendChild(modeTabs.el);
 
@@ -92,7 +94,9 @@ function switchMode(id) {
   panelTabs.setLabels([{ value: 'a', label: t.a }, { value: 'b', label: t.b }, { value: 'c', label: t.c }]);
   document.title = `${mode.label} · Earth Systems`;
   showPanel('a');
-  stage = createStage(stageEl, { fov: 30 });
+  const phone = Math.min(window.innerWidth, window.innerHeight) < 700;
+  document.body.classList.toggle('earth-atlas', mode.id === 'coast');
+  stage = createStage(stageEl, { fov: 30, maxPixelRatio: phone ? 1.5 : 2 });
   try {
     mode.mount({ stageEl, panelA, panelB, panelC, summaryEl, store, stage, isNarrow: () => narrowMq.matches });
   } catch (e) {
@@ -105,11 +109,11 @@ function switchMode(id) {
 window.__earth = { store };
 
 function modeFromHash() {
-  const id = location.hash.replace('#', '');
+  const id = location.hash.replace('#', '').split('/')[0];
   return byId[id] ? id : MODES[0].id;
 }
 window.addEventListener('hashchange', () => switchMode(modeFromHash()));
-if (!byId[location.hash.replace('#', '')]) history.replaceState(null, '', `#${modeFromHash()}`);
+if (!byId[location.hash.replace('#', '').split('/')[0]]) history.replaceState(null, '', `#${modeFromHash()}`);
 switchMode(modeFromHash());
 
 if ('serviceWorker' in navigator) {

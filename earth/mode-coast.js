@@ -8,11 +8,16 @@ import { landChart, lobeChart, CHART_CSS } from './chart.js';
 import { srcChip, sourceLine, CHIP_CSS } from './src-chip.js';
 import {
   EVENTS, LOBES, CAUSES, CAUSES_NOTE, DEEP, CHRONOLOGIES, LAND_FACTS, PROJECTION, TRUST, NOT_VERIFIED,
+  RELIEF, LOSS_LAYER, LOSS_PERIODS, BASINS, BASIN_NOTE, RIVER_META, CITIES_NOTE, NAMES, FLOW_PATHS,
 } from './coast-data.js';
 import { COAST_META } from './coast-geo.js';
 import {
   lossAt, LOSS_AT_LAST, landAt, rateAt, km2ToMi2, lobeState, rangeText, agoText, FIRST_YEAR,
+  lossPeriodAt, basinLandAt, LOSS_LAYER_END,
 } from './time.js';
+import { STORY, renderCaption, parseHash, buildHash } from './story.js';
+import { SWIPE_START, clampFrac, pxToFrac, keyStep } from './swipe.js';
+import { scaleBar } from './atlas.js';
 
 const STYLE_ID = 'earth-coast-style';
 const CSS = `
@@ -115,26 +120,79 @@ export default {
     const stageWrap = stageEl.parentElement;
     const state = () => store.get().coast;
     const patch = (p) => store.set({ coast: { ...state(), ...p } });
-    const map = stage.supported ? createCoastMap(stage) : null;
+    const map = stage.supported ? createCoastMap(stage, { reduced: prefersReduced() }) : null;
     const thisYear = new Date().getFullYear();
 
     // ---------- stage overlays ----------
     const badges = el('div', { class: 'earth-badges' });
     const cardEl = el('div', { class: 'earth-card', hidden: true, role: 'region', 'aria-label': 'Details' });
-    stageWrap.append(badges, cardEl);
-    this._cleanup.push(() => { badges.remove(); cardEl.remove(); });
+    const cartSub = el('div', { class: 'atlas-cartouche-sub', text: 'The Mississippi River delta plain' });
+    const cartNote = el('div', { class: 'atlas-cartouche-note' });
+    const cartouche = el('div', { class: 'atlas-cartouche' }, el('div', { class: 'atlas-cartouche-title', text: 'The Louisiana Coast' }), cartSub, cartNote);
+    const NS = 'http://www.w3.org/2000/svg';
+    const north = el('div', { class: 'atlas-north', role: 'img', 'aria-label': 'North arrow' });
+    north.innerHTML = `<svg viewBox="0 0 44 54" aria-hidden="true"><g class="rose"><path d="M22 4 L29 27 L22 22 L15 27 Z" fill="currentColor"/><path d="M22 50 L29 27 L22 32 L15 27 Z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="22" cy="27" r="3" fill="none" stroke="currentColor" stroke-width="1.2"/></g><text x="22" y="3" text-anchor="middle" font-size="10" font-family="IM Fell English, Georgia, serif" fill="currentColor" class="nlabel">N</text></svg>`;
+    const rose = north.querySelector('.rose');
+    const scaleKm = el('div', { class: 'atlas-scale-bar' });
+    const scaleKmRow = el('div', { class: 'atlas-scale-row' });
+    const scaleMi = el('div', { class: 'atlas-scale-bar' });
+    const scaleMiRow = el('div', { class: 'atlas-scale-row' });
+    const vscale = el('div', { class: 'atlas-vscale', text: 'Height is exaggerated. Read the contour labels.' });
+    const scaleBox = el('div', { class: 'atlas-scale', title: 'Scale at the center of the view. The map is a perspective view, so the scale changes with distance.' }, scaleKm, scaleKmRow, scaleMi, scaleMiRow, vscale);
+    // swipe overlay
+    const swLine = el('div', { class: 'atlas-swipe-line' });
+    const swHandle = el('div', { class: 'atlas-swipe-handle', role: 'slider', tabindex: '0', 'aria-label': 'Before and after divider. Left side 1932, right side the present coast.', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '50', text: '\u2194' });
+    const pastSrc = LOSS_PERIODS[0];
+    const swPast = el('div', { class: 'atlas-swipe-label past' }, el('b', { text: `${Math.round(pastSrc.start)}` }), ' Loss areas drawn as land ', srcChip({ trust: LOSS_LAYER.trust, source: LOSS_LAYER.source, note: LOSS_LAYER.note }));
+    const swNow = el('div', { class: 'atlas-swipe-label now' }, el('b', { text: 'Present coast' }), ' Natural Earth ', srcChip({ trust: 'reference', source: 'natural_earth', note: `${COAST_META.resolution}. It shows where the coast is now.` }));
+    const swipeEl = el('div', { class: 'atlas-swipe', hidden: true }, swLine, swPast, swNow, swHandle);
+    // story overlay
+    const stTitle = el('h3', { class: 'atlas-story-title' });
+    const stCount = el('span', { class: 'atlas-story-count' });
+    const stBar = el('i', {});
+    const stText = el('p', { class: 'atlas-story-text' });
+    const stSrc = el('div', { class: 'atlas-story-src' });
+    const stBack = button({ label: 'Back', kind: 'ghost', onClick: () => goStory(state().story - 1) });
+    const stNext = button({ label: 'Next', onClick: () => (state().story >= STORY.length ? exitStory() : goStory(state().story + 1)) });
+    const stExit = button({ label: 'Exit', kind: 'ghost', onClick: () => exitStory() });
+    const storyEl = el('div', { class: 'atlas-story', hidden: true, role: 'region', 'aria-label': 'Story' },
+      el('div', { class: 'atlas-story-head' }, stTitle, stCount),
+      el('div', { class: 'atlas-story-progress', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(STORY.length) }, stBar),
+      stText, stSrc,
+      el('div', { class: 'atlas-story-nav' }, stBack, stNext, el('span', { class: 'spacer' }), stExit));
+    stageWrap.append(cartouche, north, scaleBox, swipeEl, badges, cardEl, storyEl);
+    this._cleanup.push(() => { for (const n of [cartouche, north, scaleBox, swipeEl, badges, cardEl, storyEl]) n.remove(); document.body.classList.remove('earth-story'); });
+
+    function paintScale(v) {
+      const maxPx = Math.min(130, Math.max(70, stageWrap.clientWidth * 0.22));
+      const b = scaleBar(v.kmPerPx, maxPx);
+      const row = (bar, rowEl, px, n, unit) => {
+        bar.style.width = `${Math.round(px)}px`;
+        rowEl.style.width = `${Math.round(px)}px`;
+        rowEl.replaceChildren(el('span', { text: '0' }), el('span', {}, `${n}`, el('span', { class: 'atlas-scale-unit', text: unit })));
+      };
+      row(scaleKm, scaleKmRow, b.kmPx, b.km, 'km');
+      row(scaleMi, scaleMiRow, b.miPx, b.mi, 'mi');
+      rose.style.transform = `rotate(${(v.azimuth * 180 / Math.PI).toFixed(1)}deg)`;
+    }
+    const offView = map ? map.onView(paintScale) : null;
+    this._cleanup.push(() => { if (offView) offView(); });
 
     function paintBadges() {
       badges.replaceChildren();
       const deep = state().scale === 'deep';
       const mk = (text, chip) => el('span', { class: 'earth-note-pill' }, text, chip);
       badges.append(mk('Coast', srcChip({ trust: 'reference', source: 'natural_earth', note: `${COAST_META.resolution}. It shows where the coast is now. It is not a land area measurement.` })));
+      badges.append(mk('Relief', srcChip({ trust: RELIEF.trust, source: RELIEF.source, note: RELIEF.note })));
       if (deep) {
         badges.append(mk('Shapes', srcChip({ trust: 'schematic', source: 'placed_here', note: DEEP.note })));
+        badges.append(mk('Sediment', srcChip({ trust: FLOW_PATHS.trust, source: FLOW_PATHS.source, note: FLOW_PATHS.note })));
         badges.append(mk('Ages', srcChip({ trust: 'reference', source: ['roberts_1997', 'hijma_2017'], note: 'Two published chronologies. Pick one with the switch.' })));
       } else {
+        badges.append(mk('Land loss', srcChip({ trust: LOSS_LAYER.trust, source: LOSS_LAYER.source, note: LOSS_LAYER.note })));
+        badges.append(mk('Fade', srcChip({ trust: LOSS_LAYER.fadeTrust, source: 'placed_here', note: LOSS_LAYER.fadeNote })));
         badges.append(mk('Places', srcChip({ trust: 'schematic', source: 'placed_here', note: 'Each marker sits in a general place. The event dates and numbers on the cards are cited.' })));
-        badges.append(mk('Square', srcChip({ trust: 'reference', source: 'usgs_sim3381', label: 'Area Reference', note: 'The square has the same area as the land lost, on the same scale as the map. Its shape and place mean nothing. USGS does not give a map of loss in the pages read for this module.' })));
+        badges.append(mk('Square', srcChip({ trust: 'reference', source: 'usgs_sim3381', label: 'Area Reference', note: 'The square has the same area as the land lost since 1932 in the USGS series, on the same scale as the map. Its shape and place mean nothing.' })));
       }
     }
 
@@ -157,6 +215,9 @@ export default {
     });
     const deepTicks = el('div', { class: 'earth-ticks' }, el('span', { text: '7,500 years ago' }), el('span', { text: 'Today' }));
     const recentTicks = el('div', { class: 'earth-ticks' }, el('span', { text: '1932' }), el('span', { text: `${thisYear}` }), el('span', { text: `${PROJECTION.endYear} (Year 50)` }));
+    // Place the current-year tick at its true place on the 1932 to end-year track, not at the middle.
+    { const mid = recentTicks.children[1]; const pct = (thisYear - 1932) / (PROJECTION.endYear - 1932) * 100;
+      recentTicks.style.position = 'relative'; mid.style.position = 'absolute'; mid.style.left = pct.toFixed(1) + '%'; mid.style.transform = 'translateX(-50%)'; }
     const chronSeg = segmented({
       label: 'Lobe ages from',
       options: CHRONOLOGIES.map((c) => ({ value: c.id, label: c.label })),
@@ -169,18 +230,40 @@ export default {
     const topBtn = button({ label: 'Top view', kind: 'ghost', onClick: () => { if (map) map.topDown(); } });
     const riverTg = toggle({ label: 'Present-day rivers', value: state().layers.river, onChange: (v) => patch({ layers: { ...state().layers, [state().scale === 'deep' ? 'riverDeep' : 'river']: v } }) });
     const labelTg = toggle({ label: 'Labels', value: state().layers.labels, onChange: (v) => patch({ layers: { ...state().layers, labels: v } }) });
+    const layerTg = (key, label) => toggle({ label, value: state().layers[key], onChange: (v) => patch({ layers: { ...state().layers, [key]: v } }) });
+    const contourTg = layerTg('contours', 'Contours');
+    const gratTg = layerTg('graticule', 'Grid and degrees');
+    const reliefTg = layerTg('relief', 'Relief height');
+    const lossTg = layerTg('loss', 'Land loss');
+    const swipeBtn = button({ label: 'Compare 1932 and now', kind: 'ghost', onClick: () => setSwipe(!state().swipe.on) });
+    swipeBtn.setAttribute('aria-pressed', 'false');
+    const storyBtn = button({ label: 'Start the story', onClick: () => goStory(1) });
     const noteBox = el('div', { class: 'earth-note-box' });
     const legend = el('div', { class: 'earth-legend' },
       ...['reference', 'approximate', 'schematic'].map((k) => el('div', { class: 'earth-legend-row' }, srcChip({ trust: k, source: k === 'schematic' ? 'placed_here' : k === 'approximate' ? 'asce_mbsd_2026' : 'usgs_sim3381', note: 'Example source for this label.' }), el('span', { text: TRUST[k].gloss }))));
 
+    const keyRow = (label, chip, text) => el('div', { class: 'earth-legend-row' }, chip, el('span', {}, el('b', { text: `${label}. ` }), text));
+    const layerKey = el('div', { class: 'earth-legend' },
+      keyRow('Relief and sea floor', srcChip({ trust: RELIEF.trust, source: RELIEF.source, note: RELIEF.note }), `NOAA Coastal Relief Model, averaged to cells of ${RELIEF.cellText}. ${RELIEF.exaggerationNote}`),
+      keyRow('Coast', srcChip({ trust: 'reference', source: 'natural_earth' }), 'Natural Earth 1:10m. It shows where the coast is now.'),
+      keyRow('Rivers', srcChip({ trust: RIVER_META.trust, source: RIVER_META.source, note: RIVER_META.note }), RIVER_META.note),
+      keyRow('Land loss', srcChip({ trust: LOSS_LAYER.trust, source: LOSS_LAYER.source, note: LOSS_LAYER.note }), `${LOSS_LAYER.note}`),
+      keyRow('Fade between dates', srcChip({ trust: LOSS_LAYER.fadeTrust, source: 'placed_here', note: LOSS_LAYER.fadeNote }), LOSS_LAYER.fadeNote),
+      keyRow('Names', srcChip({ trust: NAMES.trust, source: NAMES.source, note: NAMES.note }), NAMES.note),
+      keyRow('Places', srcChip({ trust: 'reference', source: 'census_gazetteer', note: CITIES_NOTE }), CITIES_NOTE),
+      keyRow('Delta lobes and sediment', srcChip({ trust: 'schematic', source: 'placed_here', note: FLOW_PATHS.note }), FLOW_PATHS.note),
+    );
+
     panelA.append(
       scaleSeg.el,
       el('div', { class: 'section' }, deepSlider.el, deepTicks, recentSlider.el, recentTicks),
+      el('div', { class: 'earth-ctl-row' }, storyBtn, swipeBtn),
       el('div', { class: 'earth-ctl-row' }, playBtn, resetBtn, topBtn),
       chronSeg.el,
-      el('div', { class: 'earth-ctl-row' }, riverTg.el, labelTg.el),
+      el('div', { class: 'earth-ctl-row' }, riverTg.el, labelTg.el, contourTg.el, gratTg.el, reliefTg.el, lossTg.el),
       noteBox,
       section('How much to trust it', legend),
+      section('Map layers and sources', layerKey),
     );
 
     // ---------- play ----------
@@ -230,7 +313,8 @@ export default {
     const tYear = tile({ label: 'Year', value: '', unit: '' });
     const tArea = tile({ label: 'Land area', value: '', unit: 'km²' });
     const tRate = tile({ label: 'Rate in this stretch', value: '', unit: 'km² per year' });
-    statsHost.append(tYear.el, tLoss.el, tArea.el, tRate.el);
+    const tPeriod = tile({ label: 'Land turning to water now', value: '', unit: '' });
+    statsHost.append(tYear.el, tLoss.el, tArea.el, tRate.el, tPeriod.el);
 
     const headline = el('div', { class: 'section' },
       el('h3', { class: 'section-title', text: 'USGS 1932 to 2016' }),
@@ -241,6 +325,16 @@ export default {
             : `${f.label}: ${minus(f.value)} ± ${f.plusMinus} km² per year${mi2}. ${f.period}.`;
         return el('div', { class: 'earth-claim' }, el('p', { text: txt }), chipsFor(f));
       })));
+
+    const hotspots = el('div', { class: 'section' },
+      el('h3', { class: 'section-title', text: 'Where the land went' }),
+      el('div', { class: 'earth-claims' },
+        el('div', { class: 'earth-claim' }, el('p', { text: LOSS_LAYER.note }), srcChip({ trust: LOSS_LAYER.trust, source: LOSS_LAYER.source, note: `Raster of persistent change, 15 m cells, resampled here to cells of about 250 m. Loss in the map box: ${fmtInt(LOSS_LAYER.totalLossKm2)} km². Gain: ${fmtInt(LOSS_LAYER.totalGainKm2)} km².` })),
+        el('div', { class: 'earth-claim' }, el('p', { text: LOSS_LAYER.fadeNote }), srcChip({ trust: LOSS_LAYER.fadeTrust, source: 'placed_here', label: 'Fade: Schematic', note: LOSS_LAYER.fadeNote })),
+        el('div', { class: 'earth-claim' }, el('p', { text: LOSS_LAYER.lastPeriodNote }), srcChip({ trust: LOSS_LAYER.trust, source: LOSS_LAYER.source })),
+        el('div', { class: 'atlas-ramp' }, el('div', { class: 'atlas-ramp-bar', role: 'img', 'aria-label': 'Color ramp from land standing to land lost' }), el('div', { class: 'atlas-ramp-row' }, el('span', { text: 'Land standing' }), el('span', { text: 'Turning to water now' }))),
+        el('p', { class: 'earth-small', text: 'Areas past 2016 hold their last drawn state. The dashed line in the chart is the only projection.' }),
+      ));
 
     const projBox = el('div', { class: 'section' },
       el('h3', { class: 'section-title', text: 'Projection' }),
@@ -276,7 +370,7 @@ export default {
           el('p', { class: 'earth-small', text: 'Line: USGS modeled land area, shown as land lost since 1932. Dots: observed values. Red-outlined dots are the 2005 and 2008 hurricane lows. Dashed: the CPRA projection, drawn as a straight line. Triangles mark the events.' }),
           sourceLine(['usgs_sim3381', 'usgs_news_2017', 'cpra_landscape']),
         );
-        bExtra.append(headline, projBox);
+        bExtra.append(hotspots, headline, projBox);
       }
     }
 
@@ -293,9 +387,16 @@ export default {
       chronSeg.set(s.chron);
       riverTg.set(deep ? s.layers.riverDeep : s.layers.river);
       labelTg.set(s.layers.labels);
+      contourTg.set(s.layers.contours); gratTg.set(s.layers.graticule); reliefTg.set(s.layers.relief); lossTg.set(s.layers.loss);
       noteBox.replaceChildren(deep
-        ? banner({ kind: 'info', title: 'Deep time', text: 'Drag the map to turn it. The pale outline is today\'s coast. The colored shapes are schematic. They show roughly where each lobe sits, not its true edge. Each lobe grows, then is left to sink.' })
-        : banner({ kind: 'info', title: 'Recent', text: 'Drag the map to turn it. Tap a marker. USGS land maps were not reachable here, so loss is drawn as a square with the same area as the land lost, on the map scale. The square\'s place and shape mean nothing.' }));
+        ? banner({ kind: 'info', title: 'Deep time', text: 'Drag the map to turn it. The colored shapes are schematic. They show roughly where each lobe sits, not its true edge. Brown points are sediment, drawn for this app. They flow down the river to the lobe being built and settle there. Old lobes fade and sink.' })
+        : banner({ kind: 'info', title: 'Recent', text: 'Drag the map to turn it. Tap a marker or a basin name. Areas of land fade to water as the slider moves. That layer shows persistent loss only, from a USGS raster, and the fade between image dates is drawn here (Schematic). The square beside the map has the same area as the land lost.' }));
+      swipeBtn.hidden = deep;
+      swipeBtn.textContent = s.swipe.on ? 'Stop comparing' : 'Compare 1932 and now';
+      swipeBtn.setAttribute('aria-pressed', String(s.swipe.on));
+      storyBtn.textContent = s.story ? 'Restart the story' : 'Start the story';
+      lossTg.el.hidden = deep;
+      riverTg.el.hidden = false;
     }
 
     function paintNumbers() {
@@ -316,6 +417,7 @@ export default {
           s.chron === 'hijma' ? ' Maringouin has no age in this source.' : '',
         );
         lobeC.setYearsAgo(s.yearsAgo);
+        cartNote.textContent = agoText(s.yearsAgo);
         summaryEl.textContent = `${agoText(s.yearsAgo)} · ${act.length} lobe${act.length === 1 ? '' : 's'} being built · Ages: Reference · Shapes: Schematic`;
         return;
       }
@@ -343,7 +445,12 @@ export default {
       tRate.update(r
         ? { value: minus(fmtInt(r.perYear)), unit: 'km² per year', sub: `Average, ${r.from.toFixed(1)} to ${r.to.toFixed(1)}. Calculated from the table.`, chip: srcChip({ trust: 'approximate', source: 'usgs_sim3381', label: 'Calculated', note: 'Calculated here from two USGS table values. USGS publishes its own smoothed rates (see the headline list).' }) }
         : { value: '—', unit: '', sub: 'No USGS rate after 2016.', chip: null });
+      const per = lossPeriodAt(y);
+      tPeriod.update(per
+        ? { value: per.label, unit: '', sub: `${fmtInt(per.lossKm2)} km² of persistent loss in this period (map box).`, chip: srcChip({ trust: per.trust, source: per.source, note: LOSS_LAYER.note }) }
+        : { value: '—', unit: '', sub: y < LOSS_PERIODS[0].start ? 'Before the first USGS image.' : `After ${Math.round(LOSS_LAYER_END)}: no image. The map holds its last state.`, chip: null });
       lc.setYear(y);
+      cartNote.textContent = `${yr}`;
       summaryEl.textContent = measured
         ? `${yr} · ${fmtInt(loss.lossMi2)} sq mi lost since 1932 · USGS: Reference`
         : `${yr} · projection only · up to ${fmtInt(loss.lossMi2)} sq mi lost since 1932 · Approximate`;
@@ -375,7 +482,14 @@ export default {
               on: { click: () => select({ type: 'lobe', id: l.id }) },
             }, el('span', { class: 'earth-item-sw', style: { background: l.color } }), el('span', { text: l.name }))))));
       } else {
-        listHost.append(el('h3', { class: 'section-title', text: 'Events' }),
+        listHost.append(el('h3', { class: 'section-title', text: 'Basins (USGS)' }),
+          el('p', { class: 'earth-small', text: BASIN_NOTE.text }),
+          el('div', { class: 'atlas-basin-grid' }, BASINS.map((b) => el('button', {
+            type: 'button', class: 'earth-basin-btn', 'data-id': b.id, 'aria-pressed': String(!!(s.selected && s.selected.type === 'basin' && s.selected.id === b.id)),
+            on: { click: () => select({ type: 'basin', id: b.id }) },
+          }, b.name, el('small', { text: `${b.net.modeledPct > 0 ? '+' : ''}${minus(b.net.modeledPct)} percent` })))),
+          srcChip({ trust: BASIN_NOTE.trust, source: BASIN_NOTE.source, label: 'Percent: Reference', note: 'Net change of modeled land area, 1932 to 2016, as printed in the USGS report text.' }),
+          el('h3', { class: 'section-title', text: 'Events' }),
           el('ul', { class: 'earth-list' }, EVENTS.map((e) => el('li', { class: 'earth-item' },
             el('button', {
               type: 'button', class: 'earth-item-btn', 'aria-pressed': String(!!(s.selected && s.selected.type === 'event' && s.selected.id === e.id)),
@@ -409,6 +523,26 @@ export default {
           e.effect ? el('div', { class: 'earth-claim' }, el('p', { text: e.effect }), srcChip({ trust: 'reference', source: e.effectSource })) : null,
           el('div', { class: 'earth-num-chips' }, srcChip({ trust: 'schematic', source: 'placed_here', label: 'Marker place: Schematic', note: e.posNote || 'The marker sits in the general area. The date and the numbers above are cited.' })),
           sourceLine(e.sources),
+        );
+      } else if (sel.type === 'basin') {
+        const b = BASINS.find((x) => x.id === sel.id);
+        const y = state().year;
+        const now = basinLandAt(b, y);
+        const rows = [
+          numberRow({ label: 'Net change, modeled, 1932 to 2016', value: minus(fmtInt(b.net.modeledKm2)), unit: `km², plus or minus ${fmtInt(b.net.plusMinusKm2)}`, source: b.source, trust: b.trust }),
+          numberRow({ label: 'Net change, observed, 1932 to 2016', value: minus(fmtInt(b.net.observedKm2)), unit: 'km²', source: b.source, trust: b.trust }),
+          numberRow({ label: 'Share of 1932 land, modeled', value: minus(fmtInt(b.net.modeledPct)), unit: 'percent', source: b.source, trust: b.trust }),
+          numberRow({ label: 'Share of 1932 land, observed', value: minus(fmtInt(b.net.observedPct)), unit: 'percent', source: b.source, trust: b.trust }),
+        ];
+        if (now != null) rows.push(numberRow({ label: `Modeled land area in ${Math.round(Math.min(y, 2016))}, between USGS dates`, value: fmtInt(now), unit: 'km²', source: b.source, trust: 'approximate', note: 'A straight line between two USGS table values. USGS gives values only on its image dates.' }));
+        cardEl.append(
+          el('div', { class: 'earth-card-head' }, el('h3', { class: 'earth-card-title', text: `${b.name} Basin` }), closeBtn),
+          el('p', { class: 'earth-card-when', text: 'USGS hydrologic basin, Scientific Investigations Map 3381' }),
+          el('p', { text: BASIN_NOTE.text }),
+          el('ul', { class: 'earth-nums' }, rows),
+          y > 2016 ? el('p', { class: 'earth-small', text: 'After 2016 the basin numbers hold their 2016 values. There is no basin projection.' }) : null,
+          el('div', { class: 'earth-num-chips' }, srcChip({ trust: BASIN_NOTE.labelTrust, source: 'placed_here', label: 'Name place: Schematic', note: BASIN_NOTE.labelNote })),
+          sourceLine([b.source]),
         );
       } else {
         const l = LOBES.find((x) => x.id === sel.id);
@@ -451,6 +585,102 @@ export default {
     }) : null;
     this._cleanup.push(() => { if (offTap) offTap(); });
 
+    // ---------- swipe (1932 on the left, the present coast on the right) ----------
+    function setSwipe(on) {
+      stopPlay();
+      const s0 = state();
+      patch({ swipe: { ...s0.swipe, on }, scale: on ? 'recent' : s0.scale, selected: null, story: on ? 0 : s0.story });
+    }
+    function setFrac(f) { patch({ swipe: { ...state().swipe, frac: clampFrac(f) } }); }
+    swHandle.addEventListener('pointerdown', (e) => {
+      swHandle.setPointerCapture(e.pointerId);
+      const move = (ev) => { const r = stageWrap.getBoundingClientRect(); setFrac(pxToFrac(ev.clientX, r.left, r.width)); };
+      const up = () => { swHandle.removeEventListener('pointermove', move); swHandle.removeEventListener('pointerup', up); swHandle.removeEventListener('pointercancel', up); };
+      swHandle.addEventListener('pointermove', move); swHandle.addEventListener('pointerup', up); swHandle.addEventListener('pointercancel', up);
+      e.preventDefault();
+    });
+    swHandle.addEventListener('keydown', (e) => {
+      const f = keyStep(state().swipe.frac, e.key, e.shiftKey);
+      if (f !== state().swipe.frac) { e.preventDefault(); setFrac(f); }
+    });
+    function paintSwipe() {
+      const s = state();
+      const on = s.swipe.on && s.scale === 'recent';
+      swipeEl.hidden = !on;
+      if (!on) return;
+      const w = stageWrap.clientWidth || 1;
+      const x = Math.round(s.swipe.frac * w);
+      swLine.style.left = `${x}px`;
+      swHandle.style.left = `${x}px`;
+      swHandle.setAttribute('aria-valuenow', String(Math.round(s.swipe.frac * 100)));
+      swHandle.setAttribute('aria-valuetext', 'Divider position');
+      swPast.hidden = x < 150; swNow.hidden = w - x < 150;
+    }
+    const roSwipe = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => paintSwipe()) : null;
+    if (roSwipe) roSwipe.observe(stageWrap);
+    this._cleanup.push(() => { if (roSwipe) roSwipe.disconnect(); });
+
+    // ---------- story ----------
+    // The story is the one place where the camera moves on its own. Selecting a marker or a lobe never moves it.
+    function goStory(n) {
+      stopPlay();
+      if (n < 1) n = 1;
+      if (n > STORY.length) n = STORY.length;
+      const step = STORY[n - 1];
+      const p = { story: n, selected: null, scale: step.scale, swipe: { ...state().swipe, on: false } };
+      if (step.scale === 'deep') { p.yearsAgo = step.yearsAgo; p.chron = step.chron; } else p.year = step.year;
+      patch(p);
+      if (map) map.flyTo(step.cam, 1100);
+    }
+    function exitStory() {
+      patch({ story: 0 });
+      if (map) map.frame();
+    }
+    function paintStory() {
+      const n = state().story;
+      storyEl.hidden = !n;
+      document.body.classList.toggle('earth-story', !!n);
+      if (!n) return;
+      const step = STORY[n - 1];
+      const cap = renderCaption(step);
+      stTitle.textContent = step.title;
+      stCount.textContent = `${n} of ${STORY.length}`;
+      stBar.style.width = `${(n / STORY.length) * 100}%`;
+      storyEl.querySelector('.atlas-story-progress').setAttribute('aria-valuenow', String(n));
+      stText.replaceChildren(...cap.parts.map((x) => (x.token ? el('span', { class: 'n', text: x.text }) : document.createTextNode(x.text))));
+      stSrc.replaceChildren(...cap.sources.map((x) => srcChip({ trust: x.trust, source: x.source })));
+      stBack.disabled = n <= 1;
+      stNext.textContent = n >= STORY.length ? 'Finish' : 'Next';
+    }
+    const onKey = (e) => {
+      if (!state().story) return;
+      if (e.key === 'Escape') { e.preventDefault(); exitStory(); }
+      else if (e.key === 'ArrowRight' && document.activeElement && document.activeElement.closest && !document.activeElement.closest('[role="slider"], input')) goStory(state().story + 1);
+      else if (e.key === 'ArrowLeft' && document.activeElement && document.activeElement.closest && !document.activeElement.closest('[role="slider"], input')) goStory(state().story - 1);
+    };
+    document.addEventListener('keydown', onKey);
+    this._cleanup.push(() => document.removeEventListener('keydown', onKey));
+
+    // ---------- hash: #coast, #coast/swipe, #coast/story/3 ----------
+    function applyHash() {
+      const h = parseHash(location.hash);
+      if (h.mode !== 'coast') return;
+      const s0 = state();
+      if (h.story && h.story !== s0.story) { if (map) goStory(h.story); else patch({ story: h.story }); }
+      else if (!h.story && s0.story) { patch({ story: 0 }); }
+      if (h.swipe && !s0.swipe.on && !h.story) setSwipe(true);
+      else if (!h.swipe && !h.story && s0.swipe.on && !s0.story) patch({ swipe: { ...s0.swipe, on: false } });
+    }
+    let hashReady = false;
+    function writeHash() {
+      if (!hashReady) return;
+      const s = state();
+      const want = buildHash({ mode: 'coast', story: s.story, swipe: s.swipe.on && s.scale === 'recent' });
+      if (location.hash !== want) { try { history.replaceState(null, '', want); } catch (e) { /* ignore */ } }
+    }
+    window.addEventListener('hashchange', applyHash);
+    this._cleanup.push(() => window.removeEventListener('hashchange', applyHash));
+
     // ---------- sync ----------
     let last = null;
     const sync = () => {
@@ -459,7 +689,11 @@ export default {
       if (scaleChanged) { paintTime(); paintBadges(); paintB(); paintList(); playBtn.textContent = playing ? 'Pause' : 'Play'; }
       if (!last || last.chron !== s.chron || scaleChanged) { /* panel B text refreshes in paintNumbers */ }
       if (!last || last.selected !== s.selected) { paintCard(); paintList(); }
-      if (!last || last.layers !== s.layers) { riverTg.set(s.scale === 'deep' ? s.layers.riverDeep : s.layers.river); labelTg.set(s.layers.labels); }
+      else if (s.selected && s.selected.type === 'basin' && last.year !== s.year) paintCard();
+      if (!last || last.swipe !== s.swipe || scaleChanged) paintSwipe();
+      if (!last || last.story !== s.story || scaleChanged) { paintStory(); if (!scaleChanged) paintTime(); }
+      if (!last || last.swipe.on !== s.swipe.on) paintTime();
+      if (!last || last.layers !== s.layers) { riverTg.set(s.scale === 'deep' ? s.layers.riverDeep : s.layers.river); labelTg.set(s.layers.labels); contourTg.set(s.layers.contours); gratTg.set(s.layers.graticule); reliefTg.set(s.layers.relief); lossTg.set(s.layers.loss); }
       if (!scaleChanged) {
         if (s.scale === 'deep' && last.yearsAgo !== s.yearsAgo) deepSlider.set(DEEP.oldest - s.yearsAgo);
         if (s.scale === 'recent' && last.year !== s.year) { recentSlider.set(Math.round(s.year)); paintList(); }
@@ -472,15 +706,21 @@ export default {
         if (s.scale === 'deep') map.setDeep({ yearsAgo: s.yearsAgo, chron: s.chron });
         else map.setRecent({ year: s.year, loss: lossAt(s.year), lastLossKm2: LOSS_AT_LAST });
         map.setSelected(s.selected);
+        map.setSwipe({ on: s.swipe.on, frac: s.swipe.frac });
+        map.setHighlight(s.story ? STORY[s.story - 1].highlight : {});
       }
+      writeHash();
       last = s;
     };
     const unsub = store.subscribe(sync);
     this._cleanup.push(unsub);
     if (map) map.frame();
     sync();
+    applyHash();
+    hashReady = true;
+    writeHash();
     this._map = map;
-    window.__earth = { ...(window.__earth || {}), markerXY: (id) => (map ? map.screenOf(id) : null) };
+    window.__earth = { ...(window.__earth || {}), markerXY: (id) => (map ? map.screenOf(id) : null), coastMap: map };
     this._reduced = prefersReduced();
   },
 

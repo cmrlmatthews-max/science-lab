@@ -1,7 +1,7 @@
 // Science Lab service worker. Relative URLs only, so it works under a sub-path (GitHub Pages).
 // Bump CACHE when any file changes. If a mode worker adds files (assembly-*.js, bridge-*.js, water-*.js),
 // add them to FILES below (same for orbital/launch-*.js, orbits-*.js, transfer-*.js, molecules/molecules-*.js, crystals-*.js, compare-*.js and earth/mode-*.js).
-const CACHE = 'science-lab-v13';
+const CACHE = 'science-lab-v14';
 const FILES = [
   './',
   './envelope/',
@@ -24,6 +24,20 @@ const FILES = [
   './assets/space/milkyway_2048.jpg',
   './assets/space/moon_1024.jpg',
   './earth/chart.js',
+  './earth/atlas-paint.js',
+  './earth/atlas-theme.js',
+  './earth/atlas.css',
+  './earth/atlas.js',
+  './earth/coast-dem.js',
+  './earth/coast-rivers.js',
+  './earth/fonts/im-fell-english-latin-400-italic.woff2',
+  './earth/fonts/im-fell-english-latin-400-normal.woff2',
+  './earth/fonts/im-fell-english-sc-latin-400-normal.woff2',
+  './earth/loss-q.png',
+  './earth/loss-s.png',
+  './earth/particles.js',
+  './earth/story.js',
+  './earth/swipe.js',
   './earth/coast-data.js',
   './earth/coast-geo.js',
   './earth/index.html',
