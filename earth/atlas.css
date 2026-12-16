@@ -1,0 +1,171 @@
+/* earth/atlas.css  the survey atlas look for Earth Systems (Louisiana Coast). Scoped to body.earth-atlas.
+   Light is paper in daylight. Dark is "atlas by lamplight". The hex values match UI in atlas-theme.js (a test checks it),
+   and the contrast of each text and background pair is checked in tests/earth-coast.test.mjs.
+   Fonts: IM Fell English and IM Fell English SC (SIL Open Font License, see fonts/OFL.txt), served from this folder so they work offline. */
+
+@font-face { font-family: "IM Fell English"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/im-fell-english-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IM Fell English"; font-style: italic; font-weight: 400; font-display: swap; src: url("./fonts/im-fell-english-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "IM Fell English SC"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/im-fell-english-sc-latin-400-normal.woff2") format("woff2"); }
+
+body.earth-atlas {
+  --paper: #ece3cc;
+  --paper-2: #f6efdc;
+  --paper-3: #efe6cf;
+  --ink: #33281c;
+  --ink-2: #5e4c36;
+  --line: #cdbd98;
+  --line-strong: #b5a278;
+  --accent: #1d5a80;
+  --accent-ink: #fbf6e6;
+  --accent-soft: rgba(29, 90, 128, 0.10);
+  --accent-soft-on: #e0e3d2;
+  --accent-edge: rgba(29, 90, 128, 0.55);
+  --warn: #a33f22;
+  --warn-soft: rgba(163, 63, 34, 0.07);
+  --warn-edge: rgba(163, 63, 34, 0.42);
+  --hot: #a33f22;
+  --cold: #1d5a80;
+  --cartouche: #f3ebd6;
+  --stage-bg: #e9dfc4;
+  --grid-line: #e9dfc4;
+  --track: #cdbd98;
+  --atlas-serif: "IM Fell English", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --atlas-sc: "IM Fell English SC", "IM Fell English", "Iowan Old Style", Palatino, Georgia, serif;
+  background-color: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  body.earth-atlas {
+    --paper: #1b1610;
+    --paper-2: #241d15;
+    --paper-3: #2c241a;
+    --ink: #eadfc6;
+    --ink-2: #bfae8d;
+    --line: #4a3e2c;
+    --line-strong: #65563d;
+    --accent: #8cc4e0;
+    --accent-ink: #1b1610;
+    --accent-soft: rgba(140, 196, 224, 0.14);
+    --accent-soft-on: #2a2f2c;
+    --accent-edge: rgba(140, 196, 224, 0.6);
+    --warn: #ff9068;
+    --warn-soft: rgba(255, 144, 104, 0.1);
+    --warn-edge: rgba(255, 144, 104, 0.45);
+    --hot: #ff9068;
+    --cold: #8cc4e0;
+    --cartouche: #2a2218;
+    --stage-bg: #1d1812;
+    --grid-line: #1d1812;
+    --track: #4a3e2c;
+  }
+}
+
+/* paper grain on the page (very faint) */
+body.earth-atlas .app-header { background: var(--paper-3); }
+body.earth-atlas .app-title { font-family: var(--atlas-serif); font-weight: 400; letter-spacing: 0.02em; font-size: 17px; }
+body.earth-atlas .panel-title, body.earth-atlas .section-title { font-family: var(--atlas-sc); font-weight: 400; letter-spacing: 0.06em; }
+body.earth-atlas .stage-wrap { border-color: var(--line-strong); }
+
+/* ---------- map furniture on the stage ---------- */
+.atlas-cartouche {
+  position: absolute; top: 8px; left: 8px; z-index: 3; max-width: min(300px, 62%);
+  padding: 6px 10px 7px; text-align: center; pointer-events: none;
+  background: var(--cartouche); color: var(--ink);
+  border: 1px solid var(--line-strong); outline: 1px solid var(--line-strong); outline-offset: 2px;
+  box-shadow: 0 1px 6px rgba(40, 28, 10, 0.18);
+}
+.atlas-cartouche-title { font: 400 16px/1.1 var(--atlas-serif); letter-spacing: 0.14em; text-transform: uppercase; }
+.atlas-cartouche-sub { margin-top: 3px; font: 400 11.5px/1.25 var(--atlas-serif); font-style: italic; color: var(--ink-2); }
+.atlas-cartouche-note { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--line); font: 400 10.5px/1.25 var(--atlas-serif); color: var(--ink-2); }
+.atlas-north {
+  position: absolute; top: 8px; right: 8px; z-index: 3; width: 44px; height: 54px; pointer-events: none; color: var(--ink);
+}
+.atlas-north svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.atlas-north .rose { transform-origin: 22px 27px; transition: transform 0.12s linear; }
+.atlas-scale {
+  position: absolute; left: 10px; bottom: 36px; z-index: 3; pointer-events: none; color: var(--ink);
+  font: 400 11px/1.2 var(--atlas-serif); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper);
+}
+.atlas-scale-bar { position: relative; height: 5px; border: 1px solid var(--ink); background: linear-gradient(90deg, var(--ink) 50%, var(--paper-2) 50%); }
+.atlas-scale-row { display: flex; justify-content: space-between; margin-top: 1px; }
+.atlas-scale-bar + .atlas-scale-bar { margin-top: 5px; }
+.atlas-scale-unit { margin-left: 4px; font-style: italic; }
+.atlas-vscale { margin-top: 3px; font-style: italic; max-width: 240px; }
+
+/* ---------- before and after swipe ---------- */
+.atlas-swipe { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.atlas-swipe[hidden] { display: none; }
+.atlas-swipe-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--paper-2); pointer-events: none; }
+.atlas-swipe-handle {
+  position: absolute; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  display: grid; place-items: center; pointer-events: auto; touch-action: none; cursor: ew-resize;
+  background: var(--paper-2); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 2px 8px rgba(40, 28, 10, 0.35);
+  font: 400 16px/1 var(--atlas-serif);
+}
+.atlas-swipe-handle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.atlas-swipe-label {
+  position: absolute; top: 94px; max-width: 46%; padding: 3px 8px; pointer-events: none;
+  background: var(--cartouche); color: var(--ink); border: 1px solid var(--line-strong);
+  font: 400 12px/1.25 var(--atlas-serif);
+}
+.atlas-swipe-label b { font-weight: 400; font-family: var(--atlas-sc); letter-spacing: 0.04em; }
+.atlas-swipe-label.past { left: 8px; }
+.atlas-swipe-label.now { right: 8px; text-align: right; }
+.atlas-swipe-label .atlas-trust { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid var(--ink-2); border-radius: 999px; font: 600 10.5px/1.4 var(--font-body); color: var(--ink-2); }
+
+/* ---------- story mode ---------- */
+.atlas-story {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; max-width: 640px; margin: 0 auto;
+  background: var(--paper-2); color: var(--ink); border: 1px solid var(--line-strong); outline: 1px solid var(--line); outline-offset: 2px;
+  border-radius: var(--radius); box-shadow: 0 6px 22px rgba(30, 20, 5, 0.32); padding: 8px 12px 10px;
+  display: flex; flex-direction: column; gap: 6px; max-height: 58%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.atlas-story[hidden] { display: none; }
+.atlas-story-head { display: flex; align-items: baseline; gap: 8px; }
+.atlas-story-title { flex: 1 1 auto; margin: 0; font: 400 17px/1.2 var(--atlas-serif); }
+.atlas-story-count { flex: none; font: 500 12px var(--font-mono); color: var(--ink-2); }
+.atlas-story-progress { height: 3px; background: var(--track); border-radius: 2px; overflow: hidden; }
+.atlas-story-progress > i { display: block; height: 100%; background: var(--accent); transition: width 0.25s ease; }
+.atlas-story-text { margin: 0; font: 400 14.5px/1.45 var(--atlas-serif); }
+.atlas-story-text .n { font-weight: 600; font-family: var(--font-body); font-size: 13.5px; white-space: nowrap; }
+.atlas-story-src { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.atlas-story-nav { display: flex; gap: 8px; align-items: center; }
+.atlas-story-nav .spacer { flex: 1 1 auto; }
+.atlas-story-nav button { min-height: 40px; }
+body.earth-story .earth-badges { display: none; }
+body.earth-story .atlas-scale { bottom: auto; top: 76px; }
+
+/* ---------- panels and cards in the atlas voice ---------- */
+body.earth-atlas .earth-card, body.earth-atlas .earth-tile, body.earth-atlas .earth-item-btn { border-color: var(--line-strong); }
+body.earth-atlas .earth-card-title { font-family: var(--atlas-serif); font-weight: 400; font-size: 17px; }
+body.earth-atlas .earth-item-btn[aria-pressed="true"] { background: var(--accent-soft-on); }
+.atlas-ramp { display: flex; flex-direction: column; gap: 4px; }
+.atlas-ramp-bar { height: 10px; border: 1px solid var(--line-strong); background: linear-gradient(90deg, var(--paper-3), var(--hot)); }
+.atlas-ramp-row { display: flex; justify-content: space-between; font: 500 11px var(--font-body); color: var(--ink-2); }
+.atlas-basin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.earth-basin-btn { min-height: 44px; padding: 6px 10px; text-align: left; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper-2); color: var(--ink); font: 400 14px/1.25 var(--atlas-serif); }
+.earth-basin-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft-on); }
+.earth-basin-btn small { display: block; font: 500 11px var(--font-mono); color: var(--ink-2); }
+
+@media (max-width: 899px) {
+  /* One row of pills on a phone, scrolled sideways, so the labels do not cover the map. */
+  body.earth-atlas .earth-badges { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  body.earth-atlas .earth-badges::-webkit-scrollbar { display: none; }
+  body.earth-atlas .earth-badges > * { flex: none; }
+  .atlas-scale { bottom: 38px; }
+  .atlas-cartouche { padding: 4px 8px 5px; max-width: 58%; }
+  .atlas-cartouche-title { font-size: 12.5px; letter-spacing: 0.1em; }
+  .atlas-cartouche-sub, .atlas-cartouche-note { display: none; }
+  .atlas-north { width: 34px; height: 42px; }
+  .atlas-scale { bottom: 40px; font-size: 10.5px; }
+  .atlas-vscale { display: none; }
+  .atlas-swipe-label { top: 54px; font-size: 11px; }
+  .atlas-story { padding: 6px 10px 8px; max-height: 52%; }
+  /* During the story on a phone the panels get out of the way so the map has room. */
+  body.earth-story .sheet, body.earth-story .summary { display: none; }
+  body.earth-story .stage-wrap { flex: 1 1 auto; }
+  .atlas-story-text { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-north .rose, .atlas-story-progress > i { transition: none; }
+}

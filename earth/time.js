@@ -1,7 +1,7 @@
 // earth/time.js  pure math for the Louisiana Coast mode. No DOM, no Three.js. Runs in Node.
 // Land area series interpolation, projection path, delta lobe states, and small helpers.
 
-import { LAND_SERIES, LAND_FACTS, PROJECTION, KM2_PER_MI2, MI2_PER_KM2, EVENTS, LOBES } from './coast-data.js';
+import { LAND_SERIES, LAND_FACTS, PROJECTION, KM2_PER_MI2, MI2_PER_KM2, EVENTS, LOBES, LOSS_PERIODS, BASINS, BASIN_DATES } from './coast-data.js';
 
 const PTS = LAND_SERIES.points;
 export const FIRST_YEAR = PTS[0].year;
@@ -158,4 +158,97 @@ export function niceTicks(min, max, count = 5) {
   return out;
 }
 
-export { LOBES };
+/** Share of a lobe's active period that has passed, 0 to 1, from its start and end (years ago) and the slider time. */
+export function lobeProgress(range, yearsAgo) {
+  if (!range) return 0;
+  if (yearsAgo >= range.start) return 0;
+  if (yearsAgo <= range.end) return 1;
+  return (range.start - yearsAgo) / (range.start - range.end);
+}
+
+/** Years since a lobe was left behind (zero while it is active). */
+export function yearsSinceEnd(range, yearsAgo) {
+  if (!range) return 0;
+  return Math.max(0, range.end - yearsAgo);
+}
+
+// ----- persistent land loss (hotspots) -----
+
+/** Last date covered by the persistent loss layer. */
+export const LOSS_LAYER_END = LOSS_PERIODS[LOSS_PERIODS.length - 1].end;
+
+/**
+ * Fade of one loss period at a time. 0 before the period starts, 1 after it ends, a straight ramp inside.
+ * The ramp is drawn here: USGS gives only the two image dates around each loss.
+ * @param {{start:number,end:number}} period
+ * @param {number} year decimal year
+ */
+export function periodFade(period, year) {
+  if (!Number.isFinite(year)) return 0;
+  const t = (year - period.start) / (period.end - period.start);
+  return t <= 0 ? 0 : t >= 1 ? 1 : t;
+}
+
+/** Fade by period number (1 to 19). Period 0 (no loss) is never lost. */
+export function fadeByIndex(k, year) {
+  if (!k) return 0;
+  return periodFade(LOSS_PERIODS[k - 1], year);
+}
+
+/**
+ * How much of one map cell's persistent loss has happened by a given year.
+ * A cell keeps three period numbers (the periods at the 1/6, 1/2 and 5/6 points of its loss). Each carries a third of the loss.
+ * @param {number} share loss share of the cell, 0 to 1
+ * @param {number} qa period number at 1/6
+ * @param {number} qb period number at 1/2
+ * @param {number} qc period number at 5/6
+ * @param {number} year
+ * @returns {number} lost share of the cell, 0 to 1
+ */
+export function cellLost(share, qa, qb, qc, year) {
+  return share * (fadeByIndex(qa, year) + fadeByIndex(qb, year) + fadeByIndex(qc, year)) / 3;
+}
+
+/** Land still standing in a cell, as a share of the cell's own persistent loss: 1 means none lost yet. */
+export function cellStanding(share, qa, qb, qc, year) {
+  return share - cellLost(share, qa, qb, qc, year);
+}
+
+/** Persistent land loss up to a year, in km2, from the per-period totals (each period spread evenly between its dates). */
+export function persistentLossKm2At(year) {
+  let sum = 0;
+  for (const p of LOSS_PERIODS) sum += p.lossKm2 * periodFade(p, year);
+  return sum;
+}
+
+/** The loss period that contains a year, or null before 1932 or after the last image. */
+export function lossPeriodAt(year) {
+  if (!Number.isFinite(year) || year < LOSS_PERIODS[0].start || year > LOSS_LAYER_END) return null;
+  return LOSS_PERIODS.find((p) => year <= p.end) || null;
+}
+
+// ----- basins -----
+
+/** Modeled land area of a basin at a year (km2), straight line between USGS dates. Held at the 2016.1 value after that. Null before 1932. */
+export function basinLandAt(basin, year, field = 'modeled') {
+  if (!Number.isFinite(year) || year < BASIN_DATES[0]) return null;
+  const v = basin[field];
+  const last = BASIN_DATES.length - 1;
+  if (year >= BASIN_DATES[last]) return v[last];
+  for (let i = 1; i <= last; i++) {
+    if (year <= BASIN_DATES[i]) {
+      const t = (year - BASIN_DATES[i - 1]) / (BASIN_DATES[i] - BASIN_DATES[i - 1]);
+      return v[i - 1] + (v[i] - v[i - 1]) * t;
+    }
+  }
+  return v[last];
+}
+
+/** Share of a basin's 1932 modeled land that is gone at a year (positive is loss, negative is gain). Null before 1932. */
+export function basinLossShareAt(basin, year) {
+  const a = basinLandAt(basin, year);
+  if (a == null) return null;
+  return (basin.modeled[0] - a) / basin.modeled[0];
+}
+
+export { LOBES, BASINS };

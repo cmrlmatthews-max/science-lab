@@ -254,6 +254,46 @@ export const SOURCES = {
     kind: 'News report, October 17, 2026 (secondary source)',
     url: 'https://lailluminator.com/2026/10/17/river-diversions/',
   },
+  usgs_persistent: {
+    short: 'USGS persistent land change data',
+    title: 'Land area change in Coastal Louisiana (1932 to 2016): persistent land change spatial data (raster, 15 m cells)',
+    by: 'Couvillion, B.R., Beck, H., Schoolmaster, D., and Fischer, M.',
+    year: 2018,
+    kind: 'USGS data release, doi 10.5066/F74B30JM (ScienceBase)',
+    url: 'https://www.sciencebase.gov/catalog/item/5a67a8cde4b06e28e9c57150',
+  },
+  noaa_crm: {
+    short: 'NOAA Coastal Relief Model',
+    title: 'Coastal Relief Models (CRMs), Volume 4 (Central Gulf) and Volume 5 (Western Gulf), 2023, 1 arc-second',
+    by: 'NOAA National Centers for Environmental Information (NCEI)',
+    year: 2023,
+    kind: 'Elevation and sea-floor model, doi 10.25921/5ZN5-KN44. Not for navigation.',
+    url: 'https://www.ncei.noaa.gov/products/coastal-relief-model',
+  },
+  natural_earth_rivers: {
+    short: 'Natural Earth 1:10m rivers',
+    title: 'Natural Earth 1:10m rivers and lake centerlines, with the North America supplement (version 5.1.2)',
+    by: 'Natural Earth',
+    year: 2022,
+    kind: 'Public-domain map data',
+    url: 'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/',
+  },
+  census_gazetteer: {
+    short: 'Census Gazetteer 2023',
+    title: '2023 U.S. Gazetteer Files, Places (internal point of each place)',
+    by: 'U.S. Census Bureau',
+    year: 2023,
+    kind: 'Census Bureau data file',
+    url: 'https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html',
+  },
+  wikipedia_nola: {
+    short: 'Wikipedia, New Orleans',
+    title: 'New Orleans (page summary, coordinates of the city center)',
+    by: 'Wikipedia contributors',
+    year: 2026,
+    kind: 'Encyclopedia page (secondary source)',
+    url: 'https://en.wikipedia.org/wiki/New_Orleans',
+  },
   natural_earth: {
     short: 'Natural Earth 1:10m land',
     title: 'Natural Earth 1:10m physical vectors, land (version 4.1.0), via the npm package world-atlas 2.0.2',
@@ -427,15 +467,213 @@ export const DEEP = {
 };
 
 // ---------------------------------------------------------------------------
-// Rivers and places (schematic positions, [longitude, latitude]).
+// Sediment flow paths (deep time). SCHEMATIC. Real river centerlines (Natural Earth, Reference) live in coast-rivers.js.
+// Each lobe gets one path: follow a real river from its head to the point `via`, then a hand-drawn reach to `to`, a point inside the lobe.
+// `river` is 'mississippi' (the main river line) or 'atchafalaya'. The paths show where the sediment goes, not where a past river ran.
 // ---------------------------------------------------------------------------
-export const RIVERS = {
+export const FLOW_PATHS = {
   trust: 'schematic',
   source: 'placed_here',
-  mississippi: [[-91.6, 31.0], [-91.4, 30.8], [-91.25, 30.58], [-91.19, 30.45], [-91.05, 30.25], [-90.99, 30.1], [-90.7, 30.05], [-90.45, 30.0], [-90.25, 29.96], [-90.07, 29.95], [-89.95, 29.9], [-89.8, 29.78], [-89.6, 29.6], [-89.45, 29.4], [-89.35, 29.28], [-89.25, 29.15]],
-  atchafalaya: [[-91.6, 31.0], [-91.66, 30.7], [-91.75, 30.4], [-91.66, 30.1], [-91.56, 29.85], [-91.42, 29.62], [-91.35, 29.45]],
-  waxLakeOutlet: [[-91.52, 29.8], [-91.47, 29.65], [-91.43, 29.5]],
+  note: 'The flow paths are drawn for this app. Each one follows a modern river line, then a hand-drawn reach into the lobe. They show where the sediment settles, not where an old river ran.',
+  byLobe: {
+    maringouin: { river: 'mississippi', via: [-91.6, 31.19], to: [-92.25, 30.05] },
+    teche: { river: 'mississippi', via: [-91.19, 30.45], to: [-91.65, 29.85] },
+    st_bernard: { river: 'mississippi', via: [-90.07, 29.95], to: [-89.45, 29.85] },
+    lafourche: { river: 'mississippi', via: [-91.0, 30.1], to: [-90.55, 29.6] },
+    plaquemines: { river: 'mississippi', via: [-89.41, 28.94], to: [-89.3, 29.2] },
+    atchafalaya: { river: 'atchafalaya', via: [-91.22, 29.73], to: [-91.35, 29.5] },
+  },
 };
+
+// ---------------------------------------------------------------------------
+// Relief (NOAA Coastal Relief Model, averaged to 0.0125 degree cells; the grid is in coast-dem.js).
+// Approximate: the values are real, but they are averaged here and the marsh relief is smaller than the cell detail.
+// ---------------------------------------------------------------------------
+export const RELIEF = {
+  source: 'noaa_crm',
+  trust: 'approximate',
+  cellDeg: 0.0125,
+  cellText: 'about 1.2 km by 1.4 km',
+  sourceCellText: '1 arc-second (about 30 m)',
+  datum: 'EGM 2008 (a geoid model, close to mean sea level)',
+  depthContoursM: [5, 10, 20, 50, 100, 200, 500, 1000],
+  heightContoursM: [5, 10, 20, 50, 100],
+  depthLabelsM: [10, 50, 200, 1000],
+  heightLabelsM: [20, 100],
+  note: 'Land height and sea-floor depth come from the NOAA Coastal Relief Model, averaged to cells of about 1.2 km. Contour lines are drawn from that averaged grid. Relief on the 3D map is exaggerated and squeezed so that low marsh and the shelf can be seen. Not for navigation.',
+  exaggerationNote: 'The vertical scale is exaggerated and not linear. Use the contour labels for depth and height, not the height of the surface.',
+};
+
+// ---------------------------------------------------------------------------
+// Persistent land loss (USGS persistent change raster, 15 m cells, resampled to 0.0025 degree cells in earth/loss-q.png and loss-s.png).
+// Loss is the last date a cell changed from land to water and stayed water. The raster shows persistent change only,
+// so it is not a map of land and water on any one date. Period dates are the USGS image dates (Table 1 of SIM 3381).
+// `lossKm2` and `gainKm2` per period were calculated from the raster for the map box (Approximate).
+// ---------------------------------------------------------------------------
+export const LOSS_LAYER = {
+  source: 'usgs_persistent',
+  trust: 'approximate',
+  cellDeg: 0.0025,
+  nx: 2360,
+  ny: 1000,
+  files: { q: 'loss-q.png', s: 'loss-s.png' },
+  totalLossKm2: 5010.9,
+  totalGainKm2: 325.5,
+  noteTrust: 'approximate',
+  note: 'Persistent loss only: land that became water and stayed water through 2015. It is not a map of land on one date. Drawn here in cells of about 250 m.',
+  fadeNote: 'USGS gives the two image dates around each loss, not the day. Inside a period, each cell fades in evenly between the two dates. That spread is drawn here.',
+  fadeTrust: 'schematic',
+  lastPeriodNote: 'The last period, 2014 to 2015, has only one ending image, so some of that loss may be temporary.',
+};
+
+export const LOSS_PERIODS = [
+  { k: 1, label: '1932 to 1956', start: 1932.0, end: 1956.0, lossKm2: 715.5, gainKm2: 42.7 },
+  { k: 2, label: '1956 to 1973', start: 1956.0, end: 1973.9, lossKm2: 818.3, gainKm2: 16.0 },
+  { k: 3, label: '1973 to 1975', start: 1973.9, end: 1975.7, lossKm2: 430.9, gainKm2: 7.3 },
+  { k: 4, label: '1975 to 1977', start: 1975.7, end: 1977.4, lossKm2: 324.0, gainKm2: 10.6 },
+  { k: 5, label: '1977 to 1985', start: 1977.4, end: 1985.1, lossKm2: 299.0, gainKm2: 17.3 },
+  { k: 6, label: '1985 to 1988', start: 1985.1, end: 1988.1, lossKm2: 154.4, gainKm2: 8.2 },
+  { k: 7, label: '1988 to 1990', start: 1988.1, end: 1990.8, lossKm2: 195.9, gainKm2: 8.3 },
+  { k: 8, label: '1990 to 1995', start: 1990.8, end: 1995.7, lossKm2: 208.3, gainKm2: 15.4 },
+  { k: 9, label: '1995 to 1998', start: 1995.7, end: 1998.2, lossKm2: 142.3, gainKm2: 10.0 },
+  { k: 10, label: '1998 to 1999', start: 1998.2, end: 1999.9, lossKm2: 136.2, gainKm2: 21.3 },
+  { k: 11, label: '1999 to 2002', start: 1999.9, end: 2002.2, lossKm2: 78.0, gainKm2: 8.3 },
+  { k: 12, label: '2002 to 2004', start: 2002.2, end: 2004.9, lossKm2: 81.8, gainKm2: 11.2 },
+  { k: 13, label: '2004 to 2006', start: 2004.9, end: 2006.8, lossKm2: 275.8, gainKm2: 14.8 },
+  { k: 14, label: '2006 to 2008', start: 2006.8, end: 2008.8, lossKm2: 185.6, gainKm2: 16.1 },
+  { k: 15, label: '2008 to 2009', start: 2008.8, end: 2009.8, lossKm2: 134.9, gainKm2: 23.8 },
+  { k: 16, label: '2009 to 2010', start: 2009.8, end: 2010.8, lossKm2: 51.1, gainKm2: 19.2 },
+  { k: 17, label: '2010 to 2013', start: 2010.8, end: 2013.9, lossKm2: 483.1, gainKm2: 54.6 },
+  { k: 18, label: '2013 to 2014', start: 2013.9, end: 2014.8, lossKm2: 84.8, gainKm2: 7.3 },
+  { k: 19, label: '2014 to 2015', start: 2014.8, end: 2015.8, lossKm2: 211.0, gainKm2: 13.3 },
+].map((p) => ({ ...p, source: 'usgs_persistent', trust: 'approximate' }));
+
+// ---------------------------------------------------------------------------
+// Basins (USGS SIM 3381, Table 1, modeled and observed land area by hydrologic basin, km2).
+// The nine basins do not add up to the coastwide model, because USGS fitted each series on its own.
+// `net` repeats the numbers printed in the text of SIM 3381. `labelPos` is where the name is written on the map: SCHEMATIC.
+// ---------------------------------------------------------------------------
+export const BASIN_NOTE = {
+  text: 'USGS fitted a separate model for each basin, so the nine basin series do not add up to the coastwide series.',
+  labelNote: 'The basin names are written in a general place. USGS basin boundaries are not drawn.',
+  source: 'usgs_sim3381',
+  trust: 'reference',
+  labelTrust: 'schematic',
+};
+export const BASIN_DATES = [1932.0, 1956.0, 1973.9, 1975.7, 1977.4, 1985.1, 1988.1, 1990.8, 1995.7, 1998.2, 1999.9, 2002.2, 2004.9, 2006.8, 2008.8, 2009.8, 2010.8, 2013.9, 2014.8, 2015.8, 2016.1];
+
+export const BASINS = [
+  {
+    id: 'terrebonne', name: 'Terrebonne', labelPos: [-90.85, 29.35],
+    net: { observedKm2: -1302, modeledKm2: -1352, plusMinusKm2: 136, observedPct: -29, modeledPct: -30 },
+    modeled: [4490.11, 4246.20, 3883.05, 3838.01, 3794.44, 3593.55, 3518.61, 3455.23, 3353.72, 3309.97, 3283.62, 3252.32, 3221.54, 3203.29, 3186.61, 3179.07, 3171.96, 3151.80, 3146.25, 3140.14, 3138.31],
+    observed: [4471.55, 4191.70, 4139.91, 3961.86, 3615.95, 3433.10, 3609.35, 3425.47, 3271.51, 3281.10, 3291.05, 3351.74, 3245.28, 3215.95, 3119.94, 3119.51, 3161.68, 3213.18, 3139.95, 3142.53, 3169.56],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'barataria', name: 'Barataria', labelPos: [-90.1, 29.55],
+    net: { observedKm2: -1120, modeledKm2: -1177, plusMinusKm2: 106, observedPct: -29, modeledPct: -31 },
+    modeled: [3837.59, 3629.09, 3323.22, 3282.24, 3241.84, 3047.84, 2973.17, 2909.55, 2808.59, 2766.69, 2742.54, 2715.65, 2692.30, 2680.72, 2672.25, 2669.21, 2666.83, 2662.38, 2661.55, 2660.72, 2660.48],
+    observed: [3832.61, 3580.92, 3468.16, 3172.13, 3361.50, 2977.82, 3031.61, 2859.62, 2659.18, 2829.30, 2734.30, 2802.67, 2715.75, 2683.07, 2632.37, 2618.09, 2652.65, 2656.36, 2656.79, 2679.08, 2712.53],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'calcasieu_sabine', name: 'Calcasieu-Sabine', labelPos: [-93.35, 30.05],
+    net: { observedKm2: -517, modeledKm2: -578, plusMinusKm2: 100, observedPct: -24, modeledPct: -27 },
+    modeled: [2160.27, 1929.75, 1758.19, 1743.12, 1729.53, 1676.63, 1660.18, 1647.40, 1628.64, 1620.92, 1616.24, 1610.50, 1604.42, 1600.42, 1596.37, 1594.38, 1592.40, 1586.31, 1584.55, 1582.59, 1582.01],
+    observed: [2136.71, 2099.23, 1790.73, 1807.18, 1533.22, 1593.98, 1648.17, 1707.41, 1650.64, 1544.00, 1669.00, 1631.37, 1693.97, 1619.11, 1502.79, 1473.35, 1583.57, 1605.89, 1622.24, 1621.26, 1619.01],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'mermentau', name: 'Mermentau', labelPos: [-92.55, 30.0],
+    net: { observedKm2: -488, modeledKm2: -500, plusMinusKm2: 90, observedPct: -20, modeledPct: -20 },
+    modeled: [2464.65, 2321.90, 2215.43, 2204.73, 2194.62, 2148.82, 2130.98, 2114.92, 2085.77, 2070.90, 2060.79, 2047.11, 2031.05, 2019.75, 2007.86, 2001.91, 1995.96, 1977.52, 1972.17, 1966.22, 1964.44],
+    observed: [2481.92, 2379.63, 2302.35, 2338.63, 2071.71, 2021.58, 2035.11, 2164.47, 2200.89, 1911.53, 2160.14, 2023.27, 2114.67, 1894.03, 1884.73, 1893.36, 2080.01, 2033.72, 2077.78, 1996.29, 1993.69],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'pontchartrain', name: 'Pontchartrain', labelPos: [-90.0, 30.35],
+    net: { observedKm2: -472, modeledKm2: -529, plusMinusKm2: 30, observedPct: -17, modeledPct: -18 },
+    modeled: [2873.36, 2722.32, 2609.67, 2598.35, 2587.65, 2539.19, 2520.31, 2503.32, 2472.48, 2456.75, 2446.05, 2431.58, 2414.59, 2402.63, 2390.04, 2383.75, 2377.46, 2357.95, 2352.28, 2345.99, 2344.10],
+    observed: [2862.43, 2689.07, 2666.67, 2587.61, 2573.73, 2536.17, 2567.17, 2514.53, 2420.37, 2491.55, 2452.49, 2446.46, 2426.08, 2362.91, 2333.54, 2339.36, 2359.36, 2364.85, 2366.89, 2364.48, 2390.08],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'breton_sound', name: 'Breton Sound', labelPos: [-89.55, 29.78],
+    net: { observedKm2: -426, modeledKm2: -489, plusMinusKm2: 49, observedPct: -38, modeledPct: -43 },
+    modeled: [1125.39, 1025.31, 937.85, 927.70, 917.81, 869.40, 849.00, 829.96, 794.04, 775.19, 762.23, 744.55, 723.65, 708.89, 693.33, 685.55, 677.77, 653.65, 646.65, 638.87, 636.54],
+    observed: [1107.56, 974.02, 1023.26, 900.69, 923.31, 864.71, 880.24, 810.68, 756.71, 811.51, 777.68, 788.86, 766.29, 684.02, 622.62, 628.07, 656.31, 647.23, 652.70, 646.26, 682.01],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'mississippi_delta', name: 'Mississippi River Delta', labelPos: [-89.2, 29.1],
+    net: { observedKm2: -375, modeledKm2: -401, plusMinusKm2: 75, observedPct: -55, modeledPct: -57 },
+    modeled: [702.35, 486.15, 335.04, 326.14, 319.42, 308.05, 310.59, 315.08, 325.11, 329.39, 331.41, 332.60, 331.41, 328.83, 324.63, 322.02, 319.11, 308.79, 305.57, 301.96, 300.87],
+    observed: [678.75, 626.31, 208.08, 244.16, 359.27, 315.01, 334.27, 357.39, 354.60, 295.37, 393.70, 346.00, 308.25, 274.49, 294.57, 281.50, 357.50, 306.83, 324.68, 315.79, 303.98],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'teche_vermilion', name: 'Teche-Vermilion', labelPos: [-91.9, 30.0],
+    net: { observedKm2: -149, modeledKm2: -174, plusMinusKm2: 37, observedPct: -10, modeledPct: -12 },
+    modeled: [1419.80, 1377.98, 1329.91, 1323.47, 1317.09, 1286.24, 1274.44, 1264.54, 1249.57, 1243.95, 1241.04, 1238.35, 1236.97, 1237.05, 1237.96, 1238.67, 1239.54, 1242.86, 1243.94, 1245.14, 1245.51],
+    observed: [1421.74, 1347.43, 1372.11, 1367.83, 1295.86, 1275.20, 1262.45, 1237.77, 1235.07, 1255.36, 1267.35, 1258.42, 1228.45, 1236.53, 1203.24, 1219.41, 1221.36, 1289.79, 1232.92, 1234.85, 1272.90],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+  {
+    id: 'atchafalaya_delta', name: 'Atchafalaya Delta', labelPos: [-91.5, 29.58],
+    net: { observedKm2: 16, modeledKm2: 51, plusMinusKm2: 39, observedPct: 3, modeledPct: 9 },
+    modeled: [521.57, 514.08, 516.82, 517.82, 518.92, 525.67, 529.06, 532.43, 539.23, 542.97, 545.60, 549.23, 553.59, 556.70, 559.99, 561.65, 563.30, 568.45, 569.94, 571.60, 572.10],
+    observed: [550.58, 511.70, 510.33, 545.24, 493.43, 483.82, 533.26, 515.21, 583.21, 468.64, 598.89, 548.25, 566.94, 554.23, 526.17, 568.12, 593.91, 619.64, 551.35, 553.12, 566.90],
+    source: 'usgs_sim3381', trust: 'reference',
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Places on the atlas. Cities are Reference (a published coordinate for the place). Water and land names are placed by hand: SCHEMATIC.
+// ---------------------------------------------------------------------------
+export const CITIES = [
+  { id: 'baton_rouge', name: 'Baton Rouge', pos: [-91.133, 30.44], source: 'census_gazetteer', trust: 'reference' },
+  { id: 'new_orleans', name: 'New Orleans', pos: [-90.078, 29.976], source: 'wikipedia_nola', trust: 'approximate' },
+  { id: 'lafayette', name: 'Lafayette', pos: [-92.028, 30.206], source: 'census_gazetteer', trust: 'reference' },
+  { id: 'lake_charles', name: 'Lake Charles', pos: [-93.211, 30.199], source: 'census_gazetteer', trust: 'reference' },
+  { id: 'houma', name: 'Houma', pos: [-90.708, 29.579], source: 'census_gazetteer', trust: 'reference' },
+  { id: 'morgan_city', name: 'Morgan City', pos: [-91.192, 29.71], source: 'census_gazetteer', trust: 'reference' },
+];
+export const RIVER_META = {
+  source: 'natural_earth_rivers',
+  trust: 'reference',
+  note: 'River lines are Natural Earth centerlines at 1:10,000,000. They show where the rivers run now, not how wide they are.',
+};
+
+export const CITIES_NOTE = 'A dot marks the internal point the Census Bureau gives for the place (New Orleans: the city center on Wikipedia). It does not show a city boundary.';
+
+export const NAMES = {
+  trust: 'schematic',
+  source: 'placed_here',
+  note: 'Water and land names are placed by hand in the general area. They are for reading the map. They are not measured.',
+  water: [
+    { id: 'gulf', text: 'Gulf of Mexico', pos: [-91.2, 28.9], size: 1.5 },
+    { id: 'pontchartrain', text: 'Lake Pontchartrain', pos: [-90.1, 30.17], size: 1 },
+    { id: 'borgne', text: 'Lake Borgne', pos: [-89.62, 30.05], size: 0.9 },
+    { id: 'breton', text: 'Breton Sound', pos: [-89.38, 29.52], size: 0.9 },
+    { id: 'barataria_bay', text: 'Barataria Bay', pos: [-89.93, 29.3], size: 0.9 },
+    { id: 'terrebonne_bay', text: 'Terrebonne Bay', pos: [-90.55, 29.08], size: 0.9 },
+    { id: 'atchafalaya_bay', text: 'Atchafalaya Bay', pos: [-91.45, 29.38], size: 0.9 },
+    { id: 'vermilion_bay', text: 'Vermilion Bay', pos: [-92.0, 29.62], size: 0.9 },
+    { id: 'calcasieu_lake', text: 'Calcasieu Lake', pos: [-93.3, 29.85], size: 0.8 },
+    { id: 'sabine_lake', text: 'Sabine Lake', pos: [-93.88, 29.95], size: 0.8 },
+  ],
+  rivers: [
+    { id: 'mississippi', text: 'Mississippi River', pos: [-91.05, 30.62], size: 1, line: 'Mississippi River' },
+    { id: 'atchafalaya', text: 'Atchafalaya River', pos: [-91.85, 30.62], size: 0.9, line: 'Atchafalaya River' },
+  ],
+  land: [
+    { id: 'louisiana', text: 'LOUISIANA', pos: [-92.2, 30.95], size: 1.6 },
+    { id: 'texas', text: 'TEXAS', pos: [-93.95, 30.9], size: 1.2 },
+    { id: 'mississippi_state', text: 'MISSISSIPPI', pos: [-89.1, 30.95], size: 1.2 },
+  ],
+};
+
 
 // ---------------------------------------------------------------------------
 // Events. `year` is when the marker turns on in the Recent view.
@@ -637,5 +875,9 @@ export const NOT_VERIFIED = [
   'Per-lobe ages in Frazier 1967 (only the abstract was available) and in Blum and Roberts 2012 (the page read has no lobe ages).',
   'Which numbers in Hijma and others 2017 Figure 1 are bold and which are italic. The first pair is read as the stated period.',
   'Wax Lake Delta land area by year (only rates and the 1989 to 1995 gain were found).',
-  'Real shapes of old shorelines and lobes (no reachable GIS data).',
+  'Real shapes of the delta lobes at each age (the lobe shapes stay schematic).',
+  'The land and water pattern on any single date before the Landsat years. The USGS persistent change layer shows only land that became water and stayed water, so it is not a map of one date.',
+  'The exact date of each persistent loss. The data give the period between two image dates, so the fade inside a period is drawn here as an even spread.',
+  'USGS basin land area after the 2016 composite, and a basin by basin CPRA projection (neither was found).',
+  'Any elevation or depth value at a single place. The relief grid is averaged to cells of about 1.2 km, so it is not used for any local value.',
 ];
