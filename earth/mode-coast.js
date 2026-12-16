@@ -215,6 +215,9 @@ export default {
     });
     const deepTicks = el('div', { class: 'earth-ticks' }, el('span', { text: '7,500 years ago' }), el('span', { text: 'Today' }));
     const recentTicks = el('div', { class: 'earth-ticks' }, el('span', { text: '1932' }), el('span', { text: `${thisYear}` }), el('span', { text: `${PROJECTION.endYear} (Year 50)` }));
+    // Place the current-year tick at its true place on the 1932 to end-year track, not at the middle.
+    { const mid = recentTicks.children[1]; const pct = (thisYear - 1932) / (PROJECTION.endYear - 1932) * 100;
+      recentTicks.style.position = 'relative'; mid.style.position = 'absolute'; mid.style.left = pct.toFixed(1) + '%'; mid.style.transform = 'translateX(-50%)'; }
     const chronSeg = segmented({
       label: 'Lobe ages from',
       options: CHRONOLOGIES.map((c) => ({ value: c.id, label: c.label })),

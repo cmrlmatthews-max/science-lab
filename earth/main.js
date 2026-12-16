@@ -16,7 +16,7 @@ export const store = createStore({
     yearsAgo: 7500,           // Deep time slider
     chron: 'roberts',         // 'roberts' | 'hijma'
     selected: null,           // { type: 'event' | 'lobe', id }
-    layers: { river: true, riverDeep: false, labels: true, contours: true, graticule: true, relief: true, loss: true },
+    layers: { river: true, riverDeep: false, labels: true, contours: true, graticule: !(typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches), relief: true, loss: true } /* grid off by default on phones: its degree labels crowd the small map */,
     swipe: { on: false, frac: 0.5 },  // before and after: 1932 on the left, the present coast on the right
     story: 0,                         // 0 is off, 1 to 8 is a story step
   },
